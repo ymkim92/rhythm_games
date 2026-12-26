@@ -107,7 +107,7 @@ nav{display:flex;justify-content:space-between;align-items:center}nav a{color:in
 #end{display:flex;flex-direction:column;gap:18px;min-height:100%;justify-content:center}
 #end .stage svg{width:min(30%,170px)}#pct{font-size:clamp(72px,20vw,120px)}#end p{margin:0}
 .row{display:flex;gap:6px;height:40px}.row div{border-radius:10px;min-width:4px}
-#tally{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}#tally b{display:block;font:400 28px/1.1 "Black Han Sans",sans-serif}
+#tally{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#tally b{display:block;font:400 28px/1.1 "Black Han Sans",sans-serif}
 #fix{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:var(--card);border-radius:20px;padding:12px 18px}
 </style>
 <section id="end" hidden>
@@ -340,7 +340,7 @@ const TXT = {
   accuracy: ['정확도', 'accuracy'], combo: ['연속', 'in a row'], pause: ['멈춤', 'Pause'],
   lane: ['오른쪽에서 왼쪽으로 노트가 흘러오는 화면', 'Notes moving from right to left'],
   kung: ['쿵', 'Boom'], jjak: ['짝', 'Clap'], keyF: ['F 키', 'F key'], keyJ: ['J 키', 'J key'], keySpace: ['스페이스 키', 'Spacebar'],
-  perfect: ['딱!', 'Perfect'], good: ['좋아', 'Good'], miss: ['놓침', 'Miss'], best: ['최대 연속', 'Best run'],
+  perfect: ['딱!', 'Perfect'], good: ['좋아', 'Good'], miss: ['놓침', 'Miss'], extra: ['헛침', 'Extra'], best: ['최대 연속', 'Best run'],
   hint: ['노란 원에 겹칠 때 누르세요', 'Press when a note fills the ring'],
   resume: ['계속하기', 'Continue'], restart: ['처음부터', 'Start again'], quit: ['그만하기', 'Quit'],
   first: ['이 난이도의 첫 기록입니다.', 'Your first score on this level.'],
@@ -364,6 +364,7 @@ function words() {
   setLevels(!$('levels').children[0].disabled);
 }
 const APPEAR = { easy: 2.0, normal: 1.6, hard: 1.3 };      // 노트가 보이는 시간(초)
+const EXTRA = .5;   // 노트가 없을 때 누르면 노트 반 개를 놓친 만큼 감점 (연타 방지)
 const WIN = { easy: [.06, .13], normal: [.05, .11], hard: [.045, .1] };  // 딱! / 좋아 판정 폭(초)
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
@@ -471,7 +472,7 @@ async function start(level) {
   await audio();
   if (latency === null) return calibrate(() => start(level));
   halt();
-  G = { level, notes: chart.map(n => ({ t: n.t / 1000, btn: buttons === 1 ? 0 : n.btn, hit: null })), next: 0, combo: 0, max: 0, devs: [], fx: [], pos: -2.2, paused: false, press: [-9, -9] };
+  G = { level, notes: chart.map(n => ({ t: n.t / 1000, btn: buttons === 1 ? 0 : n.btn, hit: null })), next: 0, combo: 0, max: 0, extra: 0, devs: [], fx: [], pos: -2.2, paused: false, press: [-9, -9] };
   G.end = Math.min(song.buffer.duration, G.notes.at(-1).t + 2.5);
   $('p1').hidden = buttons === 1; $('k0').textContent = T(buttons === 1 ? 'keySpace' : 'keyF');
   $('pause').hidden = true; show('play'); size(); run(-2.2);
@@ -503,12 +504,15 @@ function press(btn, stamp) {
     const n = G.notes[i];
     if (n.hit === null && n.btn === btn && Math.abs(n.t - t) <= good && (!best || Math.abs(n.t - t) < Math.abs(best.t - t))) best = n;
   }
-  if (!best) return;
+  if (!best) {
+    if (t < G.notes[0].t - good || t > G.notes.at(-1).t + good) return;   // 첫 노트 전과 마지막 노트 뒤는 봐준다
+    G.extra++; G.combo = 0; G.fx.push({ at: performance.now(), btn, text: 'extra' }); return hud();
+  }
   const d = t - best.t;
   best.hit = Math.abs(d) <= perfect ? 2 : 1; G.devs.push(d); G.max = Math.max(G.max, ++G.combo);
   G.fx.push({ at: performance.now(), btn, text: best.hit === 2 ? 'perfect' : 'good' }); hud();
 }
-function rate() { const done = G.notes.filter(n => n.hit !== null); return done.length ? done.reduce((s, n) => s + [0, .6, 1][n.hit], 0) / done.length * 100 : 100; }
+function rate() { const done = G.notes.filter(n => n.hit !== null); const all = done.length + G.extra * EXTRA; return all ? done.reduce((s, n) => s + [0, .6, 1][n.hit], 0) / all * 100 : 100; }
 function hud() { $('acc').textContent = Math.floor(rate()) + '%'; $('combo').textContent = G.combo; }
 
 const cv = $('cv'), g2 = cv.getContext('2d'); let W = 0, H = 0;
@@ -541,7 +545,7 @@ function draw(t) {
   }
   G.fx = G.fx.filter(f => now - f.at < 480);
   const f = G.fx.at(-1);
-  for (const q of G.fx) if (q.text !== 'miss' && !calm) {
+  for (const q of G.fx) if (q.text !== 'miss' && q.text !== 'extra' && !calm) {
     const k = (now - q.at) / 480; g2.strokeStyle = q.btn ? '#7fb0ff' : '#ff8d78'; g2.lineWidth = 6 * (1 - k); g2.beginPath(); g2.arc(X, y, R * (1.2 + k), 0, 7); g2.stroke();
   }
   g2.textAlign = 'center'; g2.textBaseline = 'middle';
@@ -558,11 +562,11 @@ function note(x, y, R, btn) {
 let fixBy = 0;
 function finish() {
   halt();
-  const p = Math.floor(rate()), key = `${song.name}|${G.level}|${buttons}`, best = store.get('best', {}), old = best[key], n = k => G.notes.filter(q => q.hit === k).length;
-  if (old === undefined || p > old) { best[key] = p; store.set('best', best); }
+  const p = Math.floor(rate()), key = `${song.name}|${G.level}|${buttons}`, best = store.get('best2', {}), old = best[key], n = k => G.notes.filter(q => q.hit === k).length;
+  if (old === undefined || p > old) { best[key] = p; store.set('best2', best); }
   $('endname').textContent = `${label(song.name)}, ${T(G.level)}`; $('pct').textContent = p + '%';
   $('best').textContent = old === undefined ? T('first') : T(p > old ? 'record' : 'old', old);
-  $('tally').innerHTML = [[T('perfect'), n(2)], [T('good'), n(1)], [T('miss'), n(0)], [T('best'), G.max]].map(([a, b]) => `<div><b>${b}</b>${a}</div>`).join('');
+  $('tally').innerHTML = [[T('perfect'), n(2)], [T('good'), n(1)], [T('miss'), n(0)], [T('extra'), G.extra], [T('best'), G.max]].map(([a, b]) => `<div><b>${b}</b>${a}</div>`).join('');
   fixBy = median(G.devs); const ms = Math.round(Math.abs(fixBy) * 1000);
   $('fix').hidden = G.devs.length < 15 || ms < 15; $('fixgo').hidden = false;
   $('fixmsg').textContent = T(fixBy > 0 ? 'late' : 'early', ms);

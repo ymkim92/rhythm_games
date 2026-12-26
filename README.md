@@ -40,6 +40,8 @@ it is not uploaded.
 - **2 buttons:** `F` for the red Boom (low sounds), `J` for the blue Clap (high
   sounds). On a phone, tap the left or right side.
 - **1 button:** the **spacebar**, or tap anywhere.
+- Pressing when there is no note counts as **Extra** and lowers your score, so
+  fast random pressing does not work.
 - **Fix sound delay** measures the delay of your speaker or earphones. Do it again
   when you change earphones.
 - **Save chart** downloads the notes as JSON (`t` in ms, `btn` 0 or 1). To use it
