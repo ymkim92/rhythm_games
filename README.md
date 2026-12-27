@@ -44,6 +44,10 @@ it is not uploaded.
   the new key. The arrow keys `←` / `→` also work without any setting.
 - Pressing when there is no note counts as **Extra** and lowers your score, so
   fast random pressing does not work.
+- **Classic / Runner** changes the look. In Runner, a runner starts when the music
+  starts and steps to the beat, and the score is on the stadium board.
+- **Vibration** (Android phones only) gives a short buzz on each press. It can be
+  turned off.
 - **Fix sound delay** measures the delay of your speaker or earphones. Do it again
   when you change earphones.
 - **Save chart** downloads the notes as JSON (`t` in ms, `btn` 0 or 1). To use it
